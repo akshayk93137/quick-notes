@@ -27,7 +27,8 @@ const server = http.createServer((req, res) => {
     input { flex: 1; padding: 8px 12px; font-size: 16px; }
     button { padding: 8px 16px; font-size: 16px; cursor: pointer; }
     ul { padding-left: 20px; }
-    li { margin-bottom: 8px; }
+    li { margin-bottom: 10px; display: flex; align-items: center; gap: 10px; }
+    .delete-btn { padding: 4px 10px; font-size: 13px; }
   </style>
 </head>
 <body>
@@ -43,11 +44,31 @@ const server = http.createServer((req, res) => {
     const form = document.getElementById("note-form");
     const input = document.getElementById("note-input");
 
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
     async function loadNotes() {
       const res = await fetch("/api/notes");
       const items = await res.json();
-      list.innerHTML = items.map(n => \`<li>\${n.text.replace(/</g, "&lt;")}</li>\`).join("");
+      list.innerHTML = items
+        .map(
+          (n) =>
+            `<li><span>${escapeHtml(n.text)}</span><button class="delete-btn" data-id="${n.id}">Delete</button></li>`
+        )
+        .join("");
     }
+
+    list.addEventListener("click", async (e) => {
+      if (!e.target.matches(".delete-btn")) return;
+      const id = e.target.getAttribute("data-id");
+      await fetch(`/api/notes/${id}`, { method: "DELETE" });
+      loadNotes();
+    });
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -93,6 +114,17 @@ const server = http.createServer((req, res) => {
       }
     });
     return;
+  }
+
+  const deleteMatch = url.pathname.match(/^\/api\/notes\/(\d+)$/);
+  if (req.method === "DELETE" && deleteMatch) {
+    const id = Number(deleteMatch[1]);
+    const initialLength = notes.length;
+    notes = notes.filter((n) => n.id !== id);
+    if (notes.length === initialLength) {
+      return sendJson(res, 404, { error: "Note not found" });
+    }
+    return sendJson(res, 200, { deleted: id });
   }
 
   sendJson(res, 404, { error: "Not found" });
