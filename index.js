@@ -11,7 +11,7 @@ function sendJson(res, statusCode, data) {
 }
 
 const server = http.createServer((req, res) => {
-  const url = new URL(req.url, `http://${req.headers.host}`);
+  const url = new URL(req.url, "http://" + req.headers.host);
 
   if (req.method === "GET" && url.pathname === "/") {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
@@ -55,29 +55,26 @@ const server = http.createServer((req, res) => {
     async function loadNotes() {
       const res = await fetch("/api/notes");
       const items = await res.json();
-      list.innerHTML = items
-        .map(
-          (n) =>
-            `<li><span>${escapeHtml(n.text)}</span><button class="delete-btn" data-id="${n.id}">Delete</button></li>`
-        )
-        .join("");
+      list.innerHTML = items.map(function (n) {
+        return "<li><span>" + escapeHtml(n.text) + "</span> <button class='delete-btn' data-id='" + n.id + "'>Delete</button></li>";
+      }).join("");
     }
 
-    list.addEventListener("click", async (e) => {
+    list.addEventListener("click", async function (e) {
       if (!e.target.matches(".delete-btn")) return;
       const id = e.target.getAttribute("data-id");
-      await fetch(`/api/notes/${id}`, { method: "DELETE" });
+      await fetch("/api/notes/" + id, { method: "DELETE" });
       loadNotes();
     });
 
-    form.addEventListener("submit", async (e) => {
+    form.addEventListener("submit", async function (e) {
       e.preventDefault();
       const text = input.value.trim();
       if (!text) return;
       await fetch("/api/notes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text })
+        body: JSON.stringify({ text: text })
       });
       input.value = "";
       loadNotes();
@@ -96,20 +93,20 @@ const server = http.createServer((req, res) => {
 
   if (req.method === "POST" && url.pathname === "/api/notes") {
     let body = "";
-    req.on("data", (chunk) => {
+    req.on("data", function (chunk) {
       body += chunk;
     });
-    req.on("end", () => {
+    req.on("end", function () {
       try {
         const parsed = JSON.parse(body || "{}");
         const text = String(parsed.text || "").trim();
         if (!text) {
           return sendJson(res, 400, { error: "Note text is required" });
         }
-        const note = { id: Date.now(), text };
+        const note = { id: Date.now(), text: text };
         notes.unshift(note);
         return sendJson(res, 201, note);
-      } catch {
+      } catch (err) {
         return sendJson(res, 400, { error: "Invalid JSON" });
       }
     });
@@ -120,7 +117,9 @@ const server = http.createServer((req, res) => {
   if (req.method === "DELETE" && deleteMatch) {
     const id = Number(deleteMatch[1]);
     const initialLength = notes.length;
-    notes = notes.filter((n) => n.id !== id);
+    notes = notes.filter(function (n) {
+      return n.id !== id;
+    });
     if (notes.length === initialLength) {
       return sendJson(res, 404, { error: "Note not found" });
     }
@@ -130,6 +129,6 @@ const server = http.createServer((req, res) => {
   sendJson(res, 404, { error: "Not found" });
 });
 
-server.listen(port, () => {
-  console.log(`Quick Notes server running on port ${port}`);
+server.listen(port, function () {
+  console.log("Quick Notes server running on port " + port);
 });
